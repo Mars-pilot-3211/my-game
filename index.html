@@ -1,690 +1,86 @@
-<!DOCTYPE html>
+import os, textwrap, zipfile, json, pathlib, subprocess, sys
+base = pathlib.Path("/mnt/data/last-train-apocalypse")
+(base/"src").mkdir(parents=True, exist_ok=True)
+index = r'''<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Last Train - Zombie Survival 3D</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>LAST TRAIN: APOCALYPSE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}
-body{margin:0;overflow:hidden;background:#080d14;color:white;font-family:Arial,sans-serif}
-canvas{display:block}
-button{border:1px solid #3e6575;background:#142b38;color:white;padding:11px 15px;border-radius:8px;cursor:pointer;font-weight:bold}
-button:hover{background:#17634f}
-button:disabled{opacity:.4}
-#hud{position:fixed;top:12px;left:12px;z-index:3;pointer-events:none}
-.panel{background:#101d29e8;border:1px solid #38576a;border-radius:10px;padding:12px;margin-bottom:8px;backdrop-filter:blur(8px)}
-#right{position:fixed;right:12px;top:12px;z-index:4;display:flex;flex-direction:column;gap:7px}
-#crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;pointer-events:none;color:#aaffff;text-shadow:0 0 8px cyan}
-#bottom{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#101d29dd;padding:10px 18px;border-radius:10px;z-index:3;font-size:13px;text-align:center;white-space:nowrap}
-#menu{position:fixed;inset:0;z-index:10;background:linear-gradient(#06111adf,#071019f5),radial-gradient(circle at center,#24485a,#071019);display:grid;place-items:center}
-#menuContent{text-align:center;width:min(500px,92vw);padding:25px;background:#102231ee;border:1px solid #466a7d;border-radius:18px;box-shadow:0 20px 80px #000}
-#menu h1{font-size:clamp(30px,7vw,55px);margin:5px;color:#a8f4e2;text-shadow:0 0 20px #20bca0}
-#menu p{color:#c2d4df;line-height:1.6}
-#menu button{margin:5px}
-#shop{position:fixed;inset:0;z-index:8;background:#000b;display:none;place-items:center}
-#shopBox{width:min(550px,94vw);max-height:85vh;overflow:auto;background:#102231;border:1px solid #477187;border-radius:15px;padding:20px}
-.shopItem{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#1a3040;padding:12px;margin:8px 0;border-radius:8px}
-#notice{position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:7;background:#123b36;padding:12px 20px;border-radius:10px;opacity:0;pointer-events:none;transition:.3s}
-#mobile{display:none;position:fixed;bottom:75px;left:15px;z-index:5}
-#stick{width:115px;height:115px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff66;position:relative;touch-action:none}
-#nub{position:absolute;width:42px;height:42px;border-radius:50%;background:#b4e7ddaa;left:35px;top:35px}
-#mobileButtons{position:fixed;bottom:90px;right:15px;display:none;z-index:5;gap:8px;flex-direction:column}
-#mobileButtons button{width:75px;height:55px}
-.bar{height:7px;background:#263c48;border-radius:5px;overflow:hidden;margin-top:5px}
-.bar span{display:block;height:100%;background:#4bd3a4}
-@media(max-width:700px){
- #mobile,#mobileButtons{display:block}
- #bottom{bottom:8px;font-size:10px}
- #right{top:auto;bottom:55px;right:8px}
- #hud{font-size:12px}
-}
+:root{--cyan:#73f4e4;--orange:#ffad65;--panel:rgba(8,19,28,.86);--line:rgba(130,220,220,.25)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08121a;color:#eaf8f7;font-family:Inter,Arial,sans-serif}canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none;z-index:3}.panel{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 40px #0006;backdrop-filter:blur(12px);border-radius:12px}
+#brand{position:absolute;top:18px;left:20px;padding:10px 14px;font:700 19px Rajdhani;letter-spacing:2px;color:var(--cyan)}#brand small{display:block;color:#a8bdc4;font:600 9px Inter;letter-spacing:3px;margin-top:2px}
+#stats{position:absolute;left:20px;top:76px;width:220px;padding:13px;font-size:12px;line-height:1.9}
+.statline{display:flex;justify-content:space-between;gap:10px}.statline b{color:#fff}.muted{color:#91aab3}.bar{height:6px;background:#263a43;border-radius:9px;overflow:hidden;margin:3px 0 8px}.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#39cdb5,#9fffe9);transition:width .2s}
+#objective{position:absolute;top:18px;right:20px;width:240px;padding:12px 15px;font-size:11px}#objective strong{color:var(--orange);font:700 14px Rajdhani;letter-spacing:1px}
+#bottomHud{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:10px 17px;font:600 11px Rajdhani;letter-spacing:1px;color:#b9d2d8;white-space:nowrap}
+#weaponHud{position:absolute;right:20px;bottom:20px;text-align:right;padding:12px 16px;min-width:180px}#weaponName{font:700 20px Rajdhani;color:var(--cyan);letter-spacing:1px}#ammo{font:700 25px Rajdhani}
+#crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:300 27px Arial;color:#bafff5;text-shadow:0 0 10px #62fff0}
+#prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);font:600 12px Rajdhani;letter-spacing:1px;color:#fff;text-shadow:0 2px 5px #000}
+#toast{position:absolute;left:50%;top:17%;transform:translateX(-50%);padding:11px 18px;color:var(--cyan);font:700 15px Rajdhani;letter-spacing:1px;opacity:0;transition:opacity .25s}
+#menu,#modal{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:linear-gradient(110deg,rgba(3,10,16,.92),rgba(4,18,25,.68)),radial-gradient(ellipse at 75% 40%,#23535a,#07121a);pointer-events:auto}
+#menuCard{width:min(560px,92vw);padding:34px;background:rgba(7,19,27,.88);border:1px solid #7bf3df55;border-radius:18px;box-shadow:0 25px 100px #000b}
+.eyebrow{font:700 11px Rajdhani;letter-spacing:4px;color:var(--orange)}h1{font:700 clamp(42px,8vw,76px)/.9 Rajdhani;letter-spacing:2px;margin:13px 0;color:#dffff9;text-shadow:0 0 35px #46d9c477}h1 span{color:var(--cyan)}#menuCard p{color:#a9c1c8;line-height:1.7;font-size:13px;max-width:450px}
+button{pointer-events:auto;border:1px solid #6ce9d6;background:linear-gradient(135deg,#174b4d,#123039);color:#eafffb;padding:11px 17px;border-radius:7px;font:700 12px Rajdhani;letter-spacing:1.5px;cursor:pointer;transition:.2s}
+button:hover{transform:translateY(-2px);filter:brightness(1.25);box-shadow:0 7px 25px #42dfc533}button.secondary{border-color:#49636b;background:#172630}button.danger{border-color:#bd7654;background:#43251f}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.help{font-size:10px!important;color:#78939b!important;margin-top:20px}
+#modal{display:none;background:#02080cbb}.modalCard{width:min(650px,94vw);max-height:85vh;overflow:auto;padding:22px;background:#0a1a24;border:1px solid #66d9cd66;border-radius:15px;box-shadow:0 20px 80px #000c}
+.modalHead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}.modalHead h2{font:700 25px Rajdhani;letter-spacing:2px;margin:0;color:var(--cyan)}
+.shopRow{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px;margin:8px 0;background:#132a35;border:1px solid #34535e;border-radius:9px}.shopRow small{display:block;color:#92aeb6;margin-top:4px;font-size:10px}.shopRow button{min-width:105px}
+#mobile{display:none;pointer-events:auto;position:fixed;inset:auto 0 20px;z-index:5}.stick{position:absolute;left:18px;bottom:0;width:116px;height:116px;border:1px solid #ffffff66;background:#ffffff18;border-radius:50%;touch-action:none}.nub{position:absolute;left:38px;top:38px;width:40px;height:40px;background:#83e9d7aa;border-radius:50%}.mobileBtns{position:absolute;right:15px;bottom:0;display:grid;grid-template-columns:65px 65px;gap:8px}.mobileBtns button{height:48px;padding:4px;font-size:10px}
+@media(max-width:700px){#mobile{display:block}#stats{top:67px;left:9px;width:165px;padding:8px;font-size:10px}#brand{top:9px;left:9px}#objective{top:9px;right:9px;width:150px;padding:8px;font-size:9px}#bottomHud{display:none}#weaponHud{right:9px;bottom:155px;min-width:130px;padding:8px}#weaponName{font-size:15px}#ammo{font-size:20px}#toast{top:22%}}
 </style>
 </head>
 <body>
-
-<div id="menu">
- <div id="menuContent">
-  <h1>LAST TRAIN</h1>
-  <h2>🚂 ZOMBIE SURVIVAL 3D</h2>
-  <p>Explore the train, upgrade your equipment, survive zombie waves and keep your train moving.</p>
-  <button onclick="startGame()">▶ PLAY GAME</button>
-  <button onclick="openShop()">🛒 SHOP</button>
-  <p style="font-size:12px">WASD: Move · Mouse: Look · Click: Shoot · Shift: Sprint · Space: Jump · E: Shop · R: Reload</p>
+<div id="ui">
+ <div id="brand" class="panel">LAST TRAIN <small>APOCALYPSE // SURVIVAL PROTOCOL</small></div>
+ <div id="stats" class="panel">
+  <div class="statline"><span>VITALITY</span><b id="healthText">100</b></div><div class="bar"><i id="healthBar"></i></div>
+  <div class="statline"><span>TRAIN INTEGRITY</span><b id="trainText">100%</b></div><div class="bar"><i id="trainBar"></i></div>
+  <div class="statline"><span>SCRAP CREDITS</span><b id="coins">0</b></div>
+  <div class="statline"><span>THREAT WAVE</span><b id="wave">1</b></div>
+  <div class="statline"><span>LEVEL / XP</span><b id="level">1 / 0</b></div>
  </div>
+ <div id="objective" class="panel"><strong>ACTIVE DIRECTIVE</strong><div id="objectiveText">Defend the train. Clear the infected.</div><div class="muted" id="objectiveCount">Threats remaining: 0</div></div>
+ <div id="crosshair">+</div><div id="prompt"></div><div id="toast" class="panel"></div>
+ <div id="bottomHud" class="panel">WASD MOVE · MOUSE LOOK · CLICK FIRE · R RELOAD · SHIFT SPRINT · E INTERACT · 1-4 SWITCH · ESC PAUSE</div>
+ <div id="weaponHud" class="panel"><div id="weaponName">PULSE BLASTER</div><div><b id="ammo">24</b> <span class="muted">/ <span id="reserve">120</span></span></div></div>
 </div>
-
-<div id="hud">
- <div class="panel">
-  <b>🚂 LAST TRAIN</b><br>
-  ❤️ Health: <span id="health">100</span>
-  <div class="bar"><span id="healthbar" style="width:100%"></span></div>
-  🪙 Coins: <span id="coins">0</span><br>
-  🧟 Wave: <span id="wave">1</span><br>
-  🔋 Ammo: <span id="ammo">30</span>/<span id="reserve">120</span><br>
-  🔫 Weapon: <span id="weapon">Pulse Blaster</span>
- </div>
- <div class="panel">
-  <b>MISSION</b><br>
-  Survive and collect <span id="mission">10</span> rewards.
- </div>
-</div>
-
-<div id="right">
- <button onclick="openShop()">🛒 SHOP</button>
- <button onclick="toggleInventory()">🎒 INVENTORY</button>
- <button onclick="upgradeTrain()">🚂 UPGRADE TRAIN</button>
- <button onclick="togglePause()">Ⅱ PAUSE</button>
-</div>
-
-<div id="crosshair">+</div>
-<div id="bottom">WASD MOVE · MOUSE LOOK · CLICK SHOOT · SHIFT SPRINT · SPACE JUMP · R RELOAD</div>
-<div id="notice"></div>
-
-<div id="mobile">
- <div id="stick"><div id="nub"></div></div>
-</div>
-<div id="mobileButtons">
- <button id="fire">FIRE</button>
- <button id="jump">JUMP</button>
- <button id="sprint">RUN</button>
-</div>
-
-<div id="shop">
- <div id="shopBox">
-  <h2>🛒 TRAIN DEPOT</h2>
-  <p>Spend coins to improve your equipment and train.</p>
-  <div id="shopItems"></div>
-  <button onclick="closeShop()">CLOSE</button>
- </div>
-</div>
-
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-/* WORLD */
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x8199a3);
-scene.fog=new THREE.Fog(0x8199a3,35,155);
-
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,400);
-camera.position.set(0,2,3);
-
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.2;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xb9dcff,0x35432d,2));
-
-const sun=new THREE.DirectionalLight(0xffe7c0,2.5);
-sun.position.set(25,35,15);
-sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);
-scene.add(sun);
-
-const mat=(color,roughness=.8,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-
-const materials={
- metal:mat(0x334b5d,.35,.65),
- dark:mat(0x172733,.4,.5),
- roof:mat(0x182b38,.5,.5),
- glass:mat(0x63c9e8,.2,.4),
- wood:mat(0x725039),
- rail:mat(0x78838b,.3,.8),
- grass:mat(0x344b32),
- zombie:mat(0x688c56),
- zombieDark:mat(0x334e38),
- red:mat(0x743b3c),
- energy:new THREE.MeshBasicMaterial({color:0x48faff})
-};
-
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(300,400),materials.grass);
-floor.rotation.x=-Math.PI/2;
-floor.position.set(0,-.35,-100);
-scene.add(floor);
-
-/* RAILWAY */
-for(const x of [-2.1,2.1]){
- const rail=new THREE.Mesh(new THREE.BoxGeometry(.17,.17,400),materials.rail);
- rail.position.set(x,-.1,-150);
- scene.add(rail);
-}
-const sleepers=[];
-for(let z=15;z>-380;z-=2.7){
- const s=new THREE.Mesh(new THREE.BoxGeometry(5,.15,.38),materials.wood);
- s.position.set(0,-.12,z);
- scene.add(s);
- sleepers.push(s);
-}
-
-/* TRAIN */
-const train=new THREE.Group();
-scene.add(train);
-let carriageCount=3;
-const carriages=[];
-
-function createCarriage(z){
- const g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.BoxGeometry(7.2,3.3,13),materials.metal);
- body.position.y=2;
- body.castShadow=true;
- body.receiveShadow=true;
- g.add(body);
-
- const roof=new THREE.Mesh(new THREE.BoxGeometry(7.5,.35,13.3),materials.roof);
- roof.position.y=3.85;
- g.add(roof);
-
- const floorMesh=new THREE.Mesh(new THREE.BoxGeometry(6.9,.15,12.7),materials.wood);
- floorMesh.position.y=.38;
- g.add(floorMesh);
-
- for(const side of [-1,1]){
-  const wall=new THREE.Mesh(new THREE.BoxGeometry(.12,2.9,12.8),materials.dark);
-  wall.position.set(side*3.61,2,0);
-  g.add(wall);
-
-  for(let p=-5;p<=5;p+=3){
-   const w=new THREE.Mesh(new THREE.BoxGeometry(.09,1.25,1.9),materials.glass);
-   w.position.set(side*3.69,2.6,p);
-   g.add(w);
-  }
-  for(let p=-4;p<=4;p+=4){
-   const seat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.6,1.5),materials.red);
-   seat.position.set(side*1.6,.95,p);
-   g.add(seat);
-  }
-
-  for(const p of [-4.8,4.8]){
-   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.3,20),materials.dark);
-   wheel.rotation.z=Math.PI/2;
-   wheel.position.set(side*3.45,.65,p);
-   g.add(wheel);
-  }
- }
- for(let p=-5;p<=5;p+=5){
-  const light=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,1),new THREE.MeshBasicMaterial({color:0xffe6a0}));
-  light.position.set(0,3.5,p);
-  g.add(light);
- }
- g.position.z=z;
- train.add(g);
- carriages.push(g);
-}
-for(let i=0;i<carriageCount;i++)createCarriage(-i*14);
-
-/* ENVIRONMENT */
-const environment=new THREE.Group();
-scene.add(environment);
-
-function tree(x,z){
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.38,3,7),materials.wood);
- trunk.position.set(x,1.2,z);
- environment.add(trunk);
- const leaves=new THREE.Mesh(new THREE.ConeGeometry(2.1,6,8),mat(0x1d5934));
- leaves.position.set(x,4.5,z);
- environment.add(leaves);
-}
-for(let i=0;i<110;i++){
- const side=Math.random()<.5?-1:1;
- tree(side*(8+Math.random()*32),-Math.random()*300+20);
-}
-
-function building(x,z){
- const g=new THREE.Group();
- const b=new THREE.Mesh(new THREE.BoxGeometry(8,7,9),mat(0x56545a));
- b.position.y=3.5;g.add(b);
- const roof=new THREE.Mesh(new THREE.ConeGeometry(6,3,4),mat(0x453b38));
- roof.position.y=8;g.add(roof);
- g.position.set(x,0,z);
- environment.add(g);
-}
-building(23,-70);building(-25,-120);building(28,-190);
-
-/* PLAYER */
-const player={
- health:100,coins:0,ammo:30,reserve:120,damage:1,
- weapon:0,trainArmor:0,speed:.11,level:1
-};
-
-const weapons=[
- {name:'Pulse Blaster',cost:0,damage:1,ammo:30,color:0x42faff},
- {name:'Plasma Repeater',cost:150,damage:2,ammo:45,color:0x63ff94},
- {name:'Nova Cannon',cost:350,damage:4,ammo:12,color:0xffbc51},
- {name:'Frost Projector',cost:550,damage:3,ammo:25,color:0x9baaff}
-];
-
-let yaw=0,pitch=0,started=false,paused=false,gameOver=false;
-let wave=1,kills=0,missionKills=0;
-let jumpVelocity=0,groundY=2;
-const keys={};
-let clock=new THREE.Clock();
-
-addEventListener('keydown',e=>{
- keys[e.key.toLowerCase()]=true;
- if(e.key.toLowerCase()==='r')reload();
- if(e.key.toLowerCase()==='e')openShop();
-});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-
-renderer.domElement.addEventListener('click',()=>{
- if(started&&!paused&&!gameOver)renderer.domElement.requestPointerLock();
-});
-document.addEventListener('mousemove',e=>{
- if(document.pointerLockElement===renderer.domElement&&started){
-  yaw-=e.movementX*.002;
-  pitch-=e.movementY*.002;
-  pitch=THREE.MathUtils.clamp(pitch,-1.35,1.35);
- }
-});
-
-/* ZOMBIES */
-const zombies=[];
-const zombieColors=[0x668c50,0x89945c,0x566e7b,0x8c5949];
-
-function createZombie(){
- const g=new THREE.Group();
- const color=mat(zombieColors[Math.floor(Math.random()*zombieColors.length)]);
- const shirt=mat(Math.random()<.5?0x51433c:0x394a54);
- const body=new THREE.Mesh(new THREE.BoxGeometry(.85,1.1,.48),shirt);
- body.position.y=1.45;g.add(body);
-
- const head=new THREE.Mesh(new THREE.SphereGeometry(.4,12,12),color);
- head.position.y=2.25;g.add(head);
-
- const arms=[],legs=[];
- for(const side of [-1,1]){
-  const arm=new THREE.Group();
-  arm.position.set(side*.55,1.8,0);
-  const a=new THREE.Mesh(new THREE.BoxGeometry(.23,.95,.25),color);
-  a.position.y=-.35;arm.add(a);
-  arm.rotation.z=side*.25;
-  g.add(arm);arms.push(arm);
-
-  const leg=new THREE.Group();
-  leg.position.set(side*.23,.9,0);
-  const l=new THREE.Mesh(new THREE.BoxGeometry(.3,.9,.3),shirt);
-  l.position.y=-.4;leg.add(l);
-  g.add(leg);legs.push(leg);
- }
- const zombie={
-  mesh:g,arms,legs,
-  hp:3+wave*.4,
-  speed:.65+Math.random()*.35,
-  phase:Math.random()*10,
-  attack:0
- };
- const side=Math.random()<.5?-1:1;
- g.position.set(side*(5+Math.random()*6),0,-15-Math.random()*35);
- scene.add(g);
- zombies.push(zombie);
-}
-for(let i=0;i<5;i++)createZombie();
-
-/* BLASTER */
-const weaponGroup=new THREE.Group();
-camera.add(weaponGroup);
-scene.add(camera);
-
-const gunBody=new THREE.Mesh(new THREE.BoxGeometry(.24,.22,.8),mat(0x263c4a,.3,.7));
-gunBody.position.set(.36,-.32,-.65);
-weaponGroup.add(gunBody);
-
-const gunBarrel=new THREE.Mesh(new THREE.CylinderGeometry(.075,.1,.6,12),materials.energy);
-gunBarrel.rotation.x=Math.PI/2;
-gunBarrel.position.set(.36,-.27,-1.05);
-weaponGroup.add(gunBarrel);
-
-const gunLight=new THREE.PointLight(0x45efff,1.5,3);
-gunLight.position.set(.36,-.28,-1.2);
-weaponGroup.add(gunLight);
-
-const bullets=[],particles=[];
-
-function shoot(){
- if(!started||paused||gameOver)return;
- if(player.ammo<=0){notify('Reload your blaster!');return}
- player.ammo--;
- updateHUD();
- const bullet=new THREE.Mesh(
-  new THREE.SphereGeometry(.105,10,10),
-  new THREE.MeshBasicMaterial({color:weapons[player.weapon].color})
- );
- const direction=new THREE.Vector3();
- camera.getWorldDirection(direction);
- bullet.position.copy(camera.position).add(direction.clone().multiplyScalar(1));
- bullet.userData.velocity=direction.multiplyScalar(1.7);
- bullet.userData.life=65;
- scene.add(bullet);
- bullets.push(bullet);
- gunLight.intensity=5;
- setTimeout(()=>gunLight.intensity=1.5,70);
-}
-addEventListener('mousedown',e=>{if(e.button===0)shoot()});
-
-function reload(){
- if(player.ammo===weapons[player.weapon].ammo||player.reserve<=0)return;
- const needed=weapons[player.weapon].ammo-player.ammo;
- const amount=Math.min(needed,player.reserve);
- player.ammo+=amount;
- player.reserve-=amount;
- updateHUD();
- notify('Energy cells recharged!');
-}
-
-/* PARTICLES */
-function burst(position,color){
- for(let i=0;i<7;i++){
-  const p=new THREE.Mesh(
-   new THREE.SphereGeometry(.07,6,6),
-   new THREE.MeshBasicMaterial({color})
-  );
-  p.position.copy(position);
-  p.userData.velocity=new THREE.Vector3(
-   (Math.random()-.5)*.12,
-   Math.random()*.13,
-   (Math.random()-.5)*.12
-  );
-  p.userData.life=35;
-  scene.add(p);particles.push(p);
- }
-}
-
-/* UI */
-function updateHUD(){
- document.getElementById('health').textContent=Math.ceil(player.health);
- document.getElementById('healthbar').style.width=player.health+'%';
- document.getElementById('coins').textContent=player.coins;
- document.getElementById('wave').textContent=wave;
- document.getElementById('ammo').textContent=player.ammo;
- document.getElementById('reserve').textContent=player.reserve;
- document.getElementById('weapon').textContent=weapons[player.weapon].name;
- document.getElementById('mission').textContent=Math.max(0,10-missionKills);
-}
-function notify(message){
- const n=document.getElementById('notice');
- n.textContent=message;n.style.opacity=1;
- clearTimeout(notify.timer);
- notify.timer=setTimeout(()=>n.style.opacity=0,1800);
-}
-
-/* SAVE SYSTEM */
-function save(){
- localStorage.setItem('lastTrainSave',JSON.stringify({
-  coins:player.coins,
-  weapon:player.weapon,
-  level:player.level,
-  trainArmor:player.trainArmor,
-  carriageCount
- }));
-}
-function load(){
- try{
-  const s=JSON.parse(localStorage.getItem('lastTrainSave'));
-  if(!s)return;
-  player.coins=s.coins||0;
-  player.weapon=s.weapon||0;
-  player.level=s.level||1;
-  player.trainArmor=s.trainArmor||0;
-  const target=Math.min(8,s.carriageCount||3);
-  while(carriageCount<target){
-   createCarriage(-carriageCount*14);carriageCount++;
-  }
- }catch(e){}
-}
-load();
-
-/* SHOP */
-function openShop(){
- if(!started){document.getElementById('menu').style.display='grid';return}
- document.exitPointerLock?.();
- document.getElementById('shop').style.display='grid';
- renderShop();
-}
-function closeShop(){
- document.getElementById('shop').style.display='none';
-}
-function renderShop(){
- const box=document.getElementById('shopItems');
- box.innerHTML='';
- weapons.forEach((w,i)=>{
-  const div=document.createElement('div');
-  div.className='shopItem';
-  div.innerHTML=`<div><b>${w.name}</b><br><small>Damage: ${w.damage} · Energy: ${w.ammo}</small></div>`;
-  const btn=document.createElement('button');
-  btn.textContent=player.weapon===i?'EQUIPPED':i===0?'FREE':'🪙 '+w.cost;
-  btn.onclick=()=>{
-   if(player.weapon===i)return;
-   if(i===0||player.coins>=w.cost){
-    if(i!==0)player.coins-=w.cost;
-    player.weapon=i;
-    player.ammo=w.ammo;
-    player.reserve+=w.ammo*2;
-    updateHUD();renderShop();save();
-    notify('Weapon equipped!');
-   }else notify('Not enough coins!');
-  };
-  div.appendChild(btn);box.appendChild(div);
- });
- const items=[
-  ['Blaster damage upgrade',100,()=>{
-   player.level++;player.damage++;
-   weapons[player.weapon].damage++;
-  }],
-  ['Train armor upgrade',125,()=>player.trainArmor++],
-  ['Extra energy cells',40,()=>player.reserve+=60],
-  ['Expand train carriage',180,()=>{
-   if(carriageCount>=8){notify('Maximum train size reached!');return false}
-   createCarriage(-carriageCount*14);carriageCount++;
-  }]
- ];
- items.forEach(([name,cost,action])=>{
-  const div=document.createElement('div');div.className='shopItem';
-  const label=document.createElement('b');label.textContent=name;
-  const btn=document.createElement('button');btn.textContent='🪙 '+cost;
-  btn.onclick=()=>{
-   if(player.coins<cost){notify('Not enough coins!');return}
-   if(action()===false)return;
-   player.coins-=cost;updateHUD();save();renderShop();notify('Upgrade purchased!');
-  };
-  div.append(label,btn);box.appendChild(div);
- });
-}
-function upgradeTrain(){openShop()}
-function toggleInventory(){notify('Current weapon: '+weapons[player.weapon].name)}
-function togglePause(){
- paused=!paused;
- notify(paused?'Game paused':'Game resumed');
-}
-function startGame(){
- document.getElementById('menu').style.display='none';
- started=true;paused=false;gameOver=false;
- updateHUD();
-}
-window.startGame=startGame;
-window.openShop=openShop;
-window.closeShop=closeShop;
-window.upgradeTrain=upgradeTrain;
-window.toggleInventory=toggleInventory;
-window.togglePause=togglePause;
-
-/* MOBILE CONTROLS */
-let mobileX=0,mobileY=0;
-const stick=document.getElementById('stick');
-const nub=document.getElementById('nub');
-stick.addEventListener('pointermove',e=>{
- if(e.buttons===0)return;
- const r=stick.getBoundingClientRect();
- let x=e.clientX-r.left-57.5;
- let y=e.clientY-r.top-57.5;
- const len=Math.hypot(x,y);
- if(len>35){x=x/len*35;y=y/len*35}
- mobileX=x/35;mobileY=y/35;
- nub.style.transform=`translate(${x}px,${y}px)`;
-});
-stick.addEventListener('pointerup',()=>{
- mobileX=0;mobileY=0;nub.style.transform='';
-});
-document.getElementById('fire').addEventListener('pointerdown',shoot);
-document.getElementById('jump').addEventListener('pointerdown',()=>jumpVelocity=.16);
-document.getElementById('sprint').addEventListener('pointerdown',()=>keys.shift=true);
-document.getElementById('sprint').addEventListener('pointerup',()=>keys.shift=false);
-
-/* DAY AND NIGHT */
-let dayTime=0;
-function dayNight(dt){
- dayTime+=dt*.012;
- const t=(Math.sin(dayTime)+1)/2;
- sun.intensity=.5+t*2.2;
- scene.background=new THREE.Color().setRGB(.025+t*.35,.045+t*.4,.09+t*.42);
- scene.fog.color.copy(scene.background);
-}
-
-/* MAIN LOOP */
-let spawnTimer=0,trainMotion=0;
-function animate(){
- requestAnimationFrame(animate);
- const dt=Math.min(clock.getDelta(),.04);
- const time=clock.elapsedTime;
-
- if(started&&!paused&&!gameOver){
-  dayNight(dt);
-
-  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-  const speed=keys.shift?.23:player.speed;
-  const movement=new THREE.Vector3();
-
-  if(keys.w)movement.add(forward);
-  if(keys.s)movement.sub(forward);
-  if(keys.a)movement.sub(right);
-  if(keys.d)movement.add(right);
-  movement.addScaledVector(forward,-mobileY);
-  movement.addScaledVector(right,mobileX);
-  if(movement.length()>0)movement.normalize();
-
-  camera.position.addScaledVector(movement,speed*60*dt);
-  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-3.1,3.1);
-  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-12,9);
-
-  jumpVelocity-=.55*dt;
-  camera.position.y+=jumpVelocity*60*dt;
-  if(camera.position.y<groundY){camera.position.y=groundY;jumpVelocity=0}
-
-  camera.rotation.order='YXZ';
-  camera.rotation.set(pitch,yaw,0);
-
-  weaponGroup.position.y=Math.sin(time*9)*.008;
-  trainMotion+=dt;
-  train.position.y=Math.sin(trainMotion*2)*.025;
-
-  sleepers.forEach(s=>{
-   s.position.z+=dt*7;
-   if(s.position.z>15)s.position.z-=400;
-  });
-
-  spawnTimer+=dt;
-  if(spawnTimer>Math.max(1.4,5-wave*.25)){
-   spawnTimer=0;
-   createZombie();
-  }
-
-  for(let i=zombies.length-1;i>=0;i--){
-   const z=zombies[i],m=z.mesh;
-   const dx=camera.position.x-m.position.x;
-   const dz=camera.position.z-m.position.z;
-   const dist=Math.hypot(dx,dz);
-
-   if(dist>1.5){
-    m.position.x+=dx/dist*z.speed*dt;
-    m.position.z+=dz/dist*z.speed*dt;
-   }else{
-    z.attack+=dt;
-    if(z.attack>1.5){
-     z.attack=0;
-     player.health=Math.max(0,player.health-(8-player.trainArmor));
-     updateHUD();
-    }
-   }
-
-   m.rotation.y=Math.atan2(dx,dz);
-   z.phase+=dt*7;
-   z.arms.forEach((a,j)=>{
-    a.rotation.x=Math.sin(z.phase+j)*.55;
-   });
-   z.legs.forEach((l,j)=>{
-    l.rotation.x=Math.sin(z.phase+j*Math.PI)*.45;
-   });
-  }
-
-  for(let i=bullets.length-1;i>=0;i--){
-   const b=bullets[i];
-   b.position.addScaledVector(b.userData.velocity,60*dt);
-   b.userData.life--;
-   let hit=false;
-
-   for(let j=zombies.length-1;j>=0;j--){
-    const target=zombies[j].mesh.position.clone().add(new THREE.Vector3(0,1.3,0));
-    if(b.position.distanceTo(target)<1.05){
-     const z=zombies[j];
-     z.hp-=weapons[player.weapon].damage*player.level;
-     burst(b.position,weapons[player.weapon].color);
-     hit=true;
-     if(z.hp<=0){
-      scene.remove(z.mesh);
-      zombies.splice(j,1);
-      player.coins+=12;
-      kills++;missionKills++;
-      if(missionKills>=10){
-       player.coins+=100;missionKills=0;
-       notify('MISSION COMPLETE! +100 coins');
-      }
-      if(kills>=wave*8){
-       kills=0;wave++;
-       player.coins+=50;
-       notify('WAVE '+wave+' COMPLETE! +50 coins');
-      }
-      updateHUD();save();
-     }
-     break;
-    }
-   }
-   if(hit||b.userData.life<=0){
-    scene.remove(b);bullets.splice(i,1);
-   }
-  }
-
-  for(let i=particles.length-1;i>=0;i--){
-   const p=particles[i];
-   p.position.addScaledVector(p.userData.velocity,60*dt);
-   p.userData.life--;
-   if(p.userData.life<=0){
-    scene.remove(p);particles.splice(i,1);
-   }
-  }
-
-  if(player.health<=0){
-   gameOver=true;started=false;
-   document.getElementById('menu').style.display='grid';
-   document.querySelector('#menu h1').textContent='GAME OVER';
-   document.querySelector('#menu h2').textContent='WAVE '+wave;
-   save();
-  }
- }
- renderer.render(scene,camera);
-}
-animate();
-
-addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;
- camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
-});
-updateHUD();
-</script>
-</body>
-</html>
+<div id="menu"><div id="menuCard"><div class="eyebrow">A SURVIVAL JOURNEY THROUGH THE UNKNOWN</div><h1>LAST TRAIN<br><span>APOCALYPSE</span></h1><p>The last moving sanctuary crosses a world swallowed by the infected. Keep the engine alive, defend the carriages, scavenge supplies and upgrade your train before the next wave arrives.</p><div class="actions"><button id="playBtn">▶ DEPLOY</button><button class="secondary" id="continueBtn">CONTINUE</button><button class="secondary" id="menuShopBtn">ARMORY</button></div><p class="help">DESKTOP: WASD · MOUSE · CLICK · R · SHIFT · E · 1–4<br>Mobile touch controls are enabled automatically.</p></div></div>
+<div id="modal"><div class="modalCard"><div class="modalHead"><h2 id="modalTitle">TRAIN DEPOT</h2><button class="secondary" id="closeModal">CLOSE ✕</button></div><div id="modalContent"></div></div></div>
+<div id="mobile"><div class="stick" id="stick"><div class="nub" id="nub"></div></div><div class="mobileBtns"><button id="touchFire">FIRE</button><button id="touchJump">JUMP</button><button id="touchReload">RELOAD</button><button id="touchInteract">USE</button></div></div>
+<script type="module" src="./src/game.js"></script>
+</body></html>'''
+(base/"index.html").write_text(index)
+(base/"README.md").write_text("""# LAST TRAIN: APOCALYPSE — Next Generation
+
+A browser-based Three.js survival game. Upload the complete folder to a GitHub repository and enable GitHub Pages from the `main` branch, root folder.
+
+## Run locally
+Because this project uses ES modules, run it from a local web server (not by double-clicking `index.html`).
+
+```bash
+python -m http.server 8000
+```
+Open http://localhost:8000.
+
+## Controls
+- WASD: move
+- Mouse: look
+- Left click: fire (click Deploy first; pointer lock is requested)
+- R: reload
+- Shift: sprint
+- E: interact with train terminal
+- 1–4: switch weapon
+- Esc: release pointer / pause
+- Touch controls appear on mobile
+
+## Notes
+- Three.js is loaded from jsDelivr as an ES module.
+- Procedural models and original generated geometry are used; no external 3D asset downloads are required.
+- Save data is stored locally in the browser.
+- GitHub Pages works from the repository root.
+""")
